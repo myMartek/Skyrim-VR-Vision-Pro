@@ -24,7 +24,7 @@ import simd
 
 final class VXRoomBoundary: @unchecked Sendable {
     private let lock = NSLock()
-    private struct Active {
+    fileprivate struct Active {
         let room: KLRoomRecord
         var rawFromRoom: simd_float4x4
         let sdf: [Float]
