@@ -104,6 +104,9 @@ EXTRA=
 # The language a game starts in while nothing is chosen in it: "device", "en" or a language with region (de_DE). The app keeps
 # the first part and knows which languages the game has (VXGameLanguage in VXSettings.swift); another value changes nothing.
 [ -z "${KLEPTON_GAME_LANGUAGE:-}" ] || EXTRA="$EXTRA VXRT_GAME_LANGUAGE=$KLEPTON_GAME_LANGUAGE"
+# The play area (KLEPTON_ROOM_GUARD, AVP Play's "Measure room" setting for new games): 1 on from the start, 0 off until switched on
+# in the app (Info.plist KLRoomGuardDefault). Anything else is left to the app's default (on).
+case "${KLEPTON_ROOM_GUARD:-}" in 0|1) EXTRA="$EXTRA VXRT_ROOM_GUARD=$KLEPTON_ROOM_GUARD";; esac
 case "$EXTRA" in *[!A-Za-z0-9._=\ -]*) die "the app version, build stamp or game language has characters a build setting cannot carry";; esac
 export XROS_EXTRA_APP_FLAGS="$EXTRA"
 

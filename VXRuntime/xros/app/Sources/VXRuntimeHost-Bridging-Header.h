@@ -12,3 +12,4 @@ void vxrt_boot_fallback(void);                       // (main.m: start without t
 int vxrt_default_launch(void);                    // (main.m: the Info.plist VXDefaultLaunch arguments were applied: no explicit -test/-game)
 #include "xrizer_guest_bridge.h"                  // (the keyboard hook: VXKeyboard.swift)
 #include "VXGpuBusy.h"                            // (the GPU's working time and shader compiles, for the performance panel)
+#include "Room/kl_room.h"                        // (the play area: Room/, copied from Klepton)

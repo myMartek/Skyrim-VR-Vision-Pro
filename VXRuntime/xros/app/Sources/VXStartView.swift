@@ -45,6 +45,16 @@ struct VXStartView: View {
     @ObservedObject private var launcher = VXLauncher.shared
     @ObservedObject private var settings = VXSettings.shared
     @State private var showSettings = ProcessInfo.processInfo.environment["VXRT_START_SETTINGS"] == "1"   // (a scripted launch can show the settings page)
+    // The play area (Room/, from Klepton: KleptonApp.swift BootView, startOrCheckRoom/openRoom): the room space's state, "no play
+    // area yet", and the two settings "Measure room" follows.
+    @Environment(\.openImmersiveSpace) private var openImmersiveSpace
+    @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
+    @ObservedObject private var roomFlow = KLRoomFlow.shared
+    @State private var roomMissing = false
+    @State private var roomFailed = ""
+    @AppStorage(KLRoomGuard.enabledKey) private var roomOn = KLRoomGuard.installDefault
+    @AppStorage(KLRoomGuard.styleKey) private var roomStyle = KLRoomGuard.Style.roomscale.rawValue
+    private var canMeasureRoom: Bool { _ = roomOn; _ = roomStyle; return KLRoomGuard.enabled && KLRoomGuard.style == .roomscale }
 
     private static let title = (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? "Skyrim VR"
     /// The installer's start picture, when the app was built with one (see the note on top).
@@ -65,9 +75,53 @@ struct VXStartView: View {
                 if launcher.started { dismissWindow(id: "start"); vxrt_jlog("start_window_dismissed", nil) }
             }
             .onAppear { if launcher.started && VXLifecycle.spaceOpen { dismissWindow(id: "start") } }
+            // The room check before a start: recognised, measured and saved, or stationary chosen — then the game starts. The room
+            // space has to be gone before the game's opens (Klepton, 2026-10-17: opening the game's while it was up failed).
+            .onReceive(NotificationCenter.default.publisher(for: .vxMeasureRoom)) { _ in if !launcher.started { openRoom(.setup) } }
+            .onChange(of: roomFlow.phase) { _, phase in
+                switch phase {
+                case .done(let outcome):
+                    guard roomFlow.purpose == .check, [.saved, .recognised, .stationary].contains(outcome) else { return }
+                    roomMissing = false
+                    Task {
+                        await dismissImmersiveSpace()
+                        try? await Task.sleep(for: .milliseconds(300))
+                        startNow()
+                    }
+                case .failed(let message): roomFailed = message
+                default: break
+                }
+            }
     }
 
     private func startNow() { launcher.start { openWindow(id: "display") } }
+
+    /// Start, with the play area first where it is on: no game without a play area for the room the player is in.
+    private func startOrCheckRoom() {
+        guard !launcher.started, !roomFlow.active else { return }
+        guard KLRoomGuard.enabled else { startNow(); return }
+        if KLRoomGuard.style == .stationary { roomLog("[room] Start: stationary play area — no room check"); startNow(); return }
+        if KLRoomStore.load().isEmpty {
+            roomMissing = true
+            roomLog("[room] Start: no play area measured yet — asked for one first")
+            return
+        }
+        openRoom(.check)
+    }
+
+    private func openRoom(_ purpose: KLRoomFlow.Purpose) {
+        guard !roomFlow.active else { return }
+        roomFailed = ""
+        roomFlow.begin(purpose)
+        Task {
+            let r = await openImmersiveSpace(id: KLRoomFlow.spaceID)
+            roomLog("[room] openImmersiveSpace(room) -> \(r)")
+            if case .opened = r { return }
+            roomFlow.close()
+            roomFailed = vxT("The room space could not be opened. Close the app and open it again.",
+                             "Der Raum konnte nicht geöffnet werden. App schließen und wieder öffnen.")
+        }
+    }
 
     // "Start automatically": a countdown with Cancel and Settings, so that the settings stay reachable (a crown press ends the app, and the
     // next launch would otherwise start the game again before anything could be changed).
@@ -78,8 +132,9 @@ struct VXStartView: View {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard case .countdown = launcher.phase else { return }       // cancelled
         }
-        startNow()
-        dismissWindow(id: "start")
+        startOrCheckRoom()
+        // the window stays while the room is checked (its card and the "no play area" notice are in it)
+        if launcher.started { dismissWindow(id: "start") }
     }
 
     private var front: some View {
@@ -110,19 +165,28 @@ struct VXStartView: View {
             statusLine
             HStack(spacing: 18) {
                 Button {
-                    startNow()
+                    startOrCheckRoom()
                 } label: {
                     Label(launcher.started ? vxT("Running", "Läuft") : vxT("Start", "Start"), systemImage: launcher.started ? "checkmark.circle.fill" : "play.fill").frame(minWidth: 180)
                 }
                 .buttonStyle(.borderedProminent).tint(.white).controlSize(.extraLarge)
                 .foregroundStyle(launcher.started ? Color.secondary : Color.black)
-                .disabled(launcher.started)
+                .disabled(launcher.started || roomFlow.active)
                 Button { showSettings = true } label: { Label(vxT("Settings", "Einstellungen"), systemImage: "gearshape") }
                     .controlSize(.extraLarge)
+                    .disabled(roomFlow.active)
+                // Beside Settings, as a Quest asks for its boundary before a game; greyed out rather than hidden.
+                Button { openRoom(.setup) } label: { Label(vxT("Measure room", "Raum vermessen"), systemImage: "square.dashed") }
+                    .controlSize(.extraLarge)
+                    .disabled(!canMeasureRoom || launcher.started || roomFlow.active)
                 if case .countdown = launcher.phase {
                     Button(vxT("Cancel", "Abbrechen")) { launcher.phase = .idle }.controlSize(.extraLarge)
                 }
             }
+            // Room scale / stationary / off, and wall / fade out, without going into Settings; greyed out once started.
+            RoomQuickSettings()
+                .disabled(launcher.started || roomFlow.active)
+            roomStatus
             if launcher.started {
                 Text(vxT("The game is in the immersive space. Changes to the picture apply the next time you open the app.", "Das Spiel läuft im immersiven Raum. Änderungen am Bild gelten beim nächsten Öffnen der App."))
                     .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 520)
@@ -132,6 +196,43 @@ struct VXStartView: View {
         .padding(40)
         .padding(.bottom, Self.hero == nil ? 0 : 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder private var roomStatus: some View {
+        if roomFlow.active && roomFlow.quiet {
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text(vxT("Finding the room …", "Raum wird erkannt …")).font(.callout).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 14) {
+                    Button(vxT("Play stationary / seated", "Stationär / sitzend spielen")) { roomFlow.useStationary() }
+                    Button(vxT("Cancel", "Abbrechen"), role: .cancel) { roomFlow.cancel() }
+                }
+                .controlSize(.small)
+            }
+        } else if roomFlow.active {
+            Label(vxT("The room is being measured — follow the card in the room.", "Der Raum wird vermessen – folge der Karte im Raum."),
+                  systemImage: "square.dashed")
+                .font(.callout).foregroundStyle(.secondary)
+        } else if roomMissing {
+            VStack(spacing: 10) {
+                Label(vxT("There is no play area yet. Set one up first — once, for all games — then the game starts.",
+                          "Es gibt noch keinen Spielbereich. Leg zuerst einen an – einmal, für alle Spiele –, dann startet das Spiel."),
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.headline).foregroundStyle(.yellow).multilineTextAlignment(.center)
+                HStack(spacing: 14) {
+                    Button(vxT("Set up the play area", "Spielbereich anlegen")) { openRoom(.check) }.buttonStyle(.borderedProminent)
+                    Button(vxT("Play stationary / seated", "Stationär / sitzend spielen")) {
+                        KLRoomGuard.setStyle(.stationary)
+                        roomMissing = false
+                        startNow()
+                    }
+                }
+            }
+        } else if !roomFailed.isEmpty {
+            Text(roomFailed).font(.callout).foregroundStyle(.yellow).multilineTextAlignment(.center)
+        }
     }
 
     @ViewBuilder private var statusLine: some View {

@@ -12,13 +12,15 @@ file (Toolchain.swift, supports...). So this file names exactly the variables ru
     KLEPTON_GAME_LANGUAGE      the language the game starts in while nothing is chosen in it ("device", "en", "de_DE", ...;
                                the app's Info.plist VXGameLanguageDefault; the voices of a language other than English are a
                                file the installer copies into the game's Data folder)
+    KLEPTON_ROOM_GUARD         whether the play area (Measure room, the edge in the game) is on from the start: 1 or 0 (the
+                               app's Info.plist KLRoomGuardDefault; what is chosen in the app wins afterwards)
     KLEPTON_GAME_MODS          the mod sets to build with (mods.json describes them; mods_fetch.py gets their files,
                                run.sh builds them in, stage_sync.py puts them on the headset)
 
 Deliberately absent, because this app cannot do them (AVP Play then refuses or leaves the option out instead of
 building something that does not work): the free-team switch (the app needs the extended-virtual-addressing
-entitlement, which Apple grants to paid teams only), Surreal Touch controllers, test switches, the render-scale
-preset and the room-measuring default. Add a name here only together with the code in
+entitlement, which Apple grants to paid teams only), Surreal Touch controllers, test switches and the render-scale
+preset. Add a name here only together with the code in
 run.sh that honours it.
 """
 import sys

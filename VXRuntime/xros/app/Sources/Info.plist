@@ -23,11 +23,15 @@
 	<key>NSHandsTrackingUsageDescription</key>
 	<string>Hand tracking supplies your hand positions to VR applications.</string>
 	<key>NSWorldSensingUsageDescription</key>
-	<string>The headset's pose is the head pose VR applications render from.</string>
+	<string>The headset's pose is the head pose VR applications render from. Measuring the room finds its walls, furniture and free floor for the play area.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Bluetooth connects spatial controllers that are paired with the headset.</string>
 	<key>VXStartWindow</key>
 	<string>$(VXRT_START_WINDOW)</string>
+	<key>KLRoomGuardDefault</key>
+	<string>$(VXRT_ROOM_GUARD)</string>
+	<key>KLSharedKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)avpplay.shared</string>
 	<key>VXGameLanguageDefault</key>
 	<string>$(VXRT_GAME_LANGUAGE)</string>
 	<key>KLHandMattingDefault</key>

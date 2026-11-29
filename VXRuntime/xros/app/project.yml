@@ -19,6 +19,7 @@ settings:
     VXRT_DEFAULT_LAUNCH: ""
     VXRT_START_WINDOW: "0"
     VXRT_GAME_LANGUAGE: ""
+    VXRT_ROOM_GUARD: "1"        # the play area on from the start ("0": off until switched on in the app; KLRoomGuardDefault)
     VXRT_DISPLAY_NAME: "Skyrim VR"
 targets:
   VXRuntimeHost:
