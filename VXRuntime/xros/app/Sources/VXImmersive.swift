@@ -551,6 +551,19 @@ final class VXImmersiveRenderer: @unchecked Sendable {
 #if XRIZER_XROS_FIXTURE
             if Self.ctrlMarker { drawControllerMarkers(cb, d, head: head) }
 #endif
+            // The play area's edge (Room/VXRoomBoundary.swift): over the finished eye images, under the performance panel.
+            if Self.shownGamePair, anchor != nil, let b = boundary(),
+               let state = b.prepare(head: SIMD3<Float>(head.columns.3.x, head.columns.3.y, head.columns.3.z),
+                                     hands: Self.handPositions(at: presentation),
+                                     mixedSpace: layerRenderer.configuration.layout == .dedicated && VXSettings.shared.maxRate != 120) {
+                for i in d.views.indices {
+                    let color = d.colorTextures[min(i, d.colorTextures.count - 1)]
+                    let raster = VXDisplay.raster(d, view: i)
+                    b.encode(state, cb: cb, color: color, viewFromOrigin: (head * d.views[i].transform).inverse,
+                             projection: d.computeProjection(convention: .rightUpBack, viewIndex: i),
+                             map: raster.map, viewport: raster.viewport)
+                }
+            }
             // The performance panel (Create + Options held for a second, VXStatsPanel.swift): over the finished eye images.
             if VXStatsPanel.shared.visible {
                 for i in d.views.indices {
@@ -577,6 +590,26 @@ final class VXImmersiveRenderer: @unchecked Sendable {
     }
 
     private var statsDrawable = (w: 0, h: 0)
+
+    // The play area (KLRoomGuard, Room/): made once a run, at the first frame that shows the game; kept across a new
+    // compositor layer, since the rooms and this app's anchors do not change while it runs. nil where nothing is shown.
+    nonisolated(unsafe) private static var roomBoundary: VXRoomBoundary?
+    nonisolated(unsafe) private static var roomBoundaryTried = false
+    private func boundary() -> VXRoomBoundary? {
+        if !Self.roomBoundaryTried {
+            Self.roomBoundaryTried = true
+            Self.roomBoundary = VXRoomBoundary.make(device: queue.device)
+            Self.roomBoundary?.watch(worldTracking)
+        }
+        return Self.roomBoundary
+    }
+    /// Where the Sense controllers' grips are (ARKit's frame), as last sampled for the game; none older than a fifth of a second.
+    static func handPositions(at presentation: TimeInterval) -> [SIMD3<Float>] {
+        VXPoseAudit.shared.getFull().compactMap { f in
+            guard let g = f.rawGrip, abs(presentation - f.sentTime) < 0.2 else { return nil }
+            return SIMD3<Float>(g.columns.3.x, g.columns.3.y, g.columns.3.z)
+        }
+    }
     private func captureOutput(_ cb: MTLCommandBuffer, _ d: LayerRenderer.Drawable) {
         guard Self.shotEvery > 0 else { return }
         let now = CACurrentMediaTime()

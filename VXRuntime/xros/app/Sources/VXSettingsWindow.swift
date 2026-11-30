@@ -213,6 +213,11 @@ enum VXHelp {
             return VXHelpEntry(title: vxT("Start automatically", "Automatisch starten"),
                                text: vxT("Off: the start window waits for Start. On: the game starts \(VXSettings.autoStartDelay) seconds after the app opens; until then you can cancel or change settings.",
                                          "Aus: Das Startfenster wartet auf Start. An: Das Spiel startet \(VXSettings.autoStartDelay) Sekunden nach dem Öffnen der App; bis dahin kannst du abbrechen oder Einstellungen ändern."))
+        case "playArea":
+            return VXHelpEntry(title: vxT("Play area", "Spielbereich"),
+                               text: vxT("As on a Quest: the room is measured once, and every game AVP Play installs knows it. Near the edge the game shows a see-through wall, or fades out so the room shows. Stationary is a circle 1.5 m across round where you stand or sit at the start.",
+                                         "Wie bei einer Quest: Der Raum wird einmal vermessen, und jedes Spiel, das AVP Play installiert, kennt ihn. Am Rand zeigt das Spiel eine durchsichtige Wand oder blendet aus, damit der Raum durchscheint. Stationär ist ein Kreis von 1,5 m um die Stelle, an der du beim Start stehst oder sitzt."),
+                               note: nextStart)
         case "game":
             return VXHelpEntry(title: vxT("The game's own options", "Die Optionen des Spiels"),
                                text: vxT("Skyrim VR's own settings, written over its SkyrimPrefs.ini at the start. \"Game default\" changes nothing: the game keeps its own value.",
@@ -428,7 +433,7 @@ struct VXRow<Control: View>: View {
 // MARK: - The window
 
 enum VXSettingsPageID: Hashable {
-    case presets, picture, motion, hands, game, controls, ini(VXIniSetting.Group), mods, start, advanced, diagnostics
+    case presets, picture, motion, hands, game, controls, ini(VXIniSetting.Group), mods, playArea, start, advanced, diagnostics
 }
 
 struct VXSettingsWindow: View {
@@ -449,6 +454,7 @@ struct VXSettingsWindow: View {
         case "game": return .game
         case "controls": return .controls
         case "mods": return .mods
+        case "playarea": return .playArea
         case "start": return .start
         case "advanced": return .advanced
         case "diagnostics": return .diagnostics
@@ -486,6 +492,7 @@ struct VXSettingsWindow: View {
                     row(.mods, "Mods", "puzzlepiece.extension")
                 }
                 Section {
+                    row(.playArea, vxT("Play area", "Spielbereich"), "square.dashed")
                     row(.start, vxT("Start", "Start"), "play.circle")
                     row(.advanced, vxT("Advanced", "Erweitert"), "wrench.and.screwdriver")
                     row(.diagnostics, vxT("Diagnostics", "Diagnose"), "doc.text.magnifyingglass")
@@ -542,6 +549,12 @@ struct VXSettingsWindow: View {
         case .controls: VXPage(title: vxT("Turning & movement", "Drehen & Bewegung"), help: "controls") { VXTurnMovePage() }
         case .ini(let g): VXPage(title: g.title, help: "game") { VXIniPage(group: g) }
         case .mods: VXPage(title: "Mods", help: "mods") { VXModsList() }
+        // The play area (Room/KleptonRoomSpace.swift RoomSettingsView, from Klepton): "Measure room" goes back to the start window,
+        // which opens the room space (VXStartView, .vxMeasureRoom).
+        case .playArea: VXPage(title: vxT("Play area", "Spielbereich"), help: "playArea") {
+            RoomSettingsView(measure: { done(); NotificationCenter.default.post(name: .vxMeasureRoom, object: nil) })
+                .disabled(launcher.started)
+        }
         case .start: VXPage(title: vxT("Start", "Start"), help: "autoStart") {
             VXBox(title: vxT("Start", "Start")) {
                 VXToggleRow(title: vxT("Start automatically", "Automatisch starten"), help: "autoStart", isOn: $settings.startAutomatically)

@@ -65,6 +65,11 @@ struct VXRuntimeApp: App {
         .defaultLaunchBehavior(Self.gated ? .suppressed : .automatic)
         .restorationBehavior(Self.gated ? .disabled : .automatic)
 
+        // "Measure room" and the room check before a start (Room/KleptonRoomSpace.swift, from Klepton): a mixed space of its own,
+        // closed again before the game's opens.
+        ImmersiveSpace(id: KLRoomFlow.spaceID) { KleptonRoomSpace() }
+            .immersionStyle(selection: .constant(.mixed), in: .mixed)
+
         ImmersiveSpace(id: "vr") {
             CompositorLayer(configuration: VXLayerConfiguration()) { layerRenderer in
                 VXImmersiveRenderer.start(layerRenderer)
@@ -371,7 +376,7 @@ struct VXLayerConfiguration: CompositorLayerConfiguration {
     }
 }
 
-extension Notification.Name { static let vxSpaceOpened = Notification.Name("vxSpaceOpened"); static let vxReopenImmersive = Notification.Name("vxReopenImmersive") }
+extension Notification.Name { static let vxMeasureRoom = Notification.Name("vxMeasureRoom"); static let vxSpaceOpened = Notification.Name("vxSpaceOpened"); static let vxReopenImmersive = Notification.Name("vxReopenImmersive") }
 
 struct VXRootControllerView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController { vxrt_make_root_controller() }
